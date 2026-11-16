@@ -7,46 +7,77 @@ import { revalidatePath } from "next/cache";
 import type { CampaignFormData, ICPGenerationResult } from "@/lib/types";
 import { trackCampaignEvent } from "@/actions/analytics";
 
-export async function createCampaignAndGenerateICP(formData: CampaignFormData) {
-  const supabase = createClient();
-  // 1. Generate ICP first, so an AI failure doesn't leave a half-created campaign
-  const icpResult = await generateICP(formData);
+// Errors are returned rather than thrown: in production Next.js replaces thrown
+// server-action errors with a generic message, which hid the real cause.
+export async function createCampaignAndGenerateICP(
+  formData: CampaignFormData
+): Promise<{ error: string }> {
+  let clientId: string;
 
-  // 2. Insert client
-  const { data: client, error: clientError } = await supabase
-    .from("clients")
-    .insert({
-      name: formData.name,
-      industry: formData.industry,
-      target_roles: formData.target_roles,
-      company_size: formData.company_size,
-      geography: formData.geography,
-      offer_description: formData.offer_description,
-      primary_pain: formData.primary_pain,
-      website_url: formData.website_url || null,
-    })
-    .select()
-    .single();
+  try {
+    const supabase = createClient();
 
-  if (clientError) throw new Error(clientError.message);
+    // 1. Generate ICP first, so an AI failure doesn't leave a half-created campaign
+    let icpResult: ICPGenerationResult;
+    try {
+      icpResult = await generateICP(formData);
+    } catch (error: unknown) {
+      return {
+        error: `AI generation failed: ${error instanceof Error ? error.message : "unknown error"}`,
+      };
+    }
 
-  // 3. Insert ICP profile
-  const { error: icpError } = await supabase.from("icp_profiles").insert({
-    client_id: client.id,
-    icp_summary: icpResult.icp_summary,
-    urgent_pains: icpResult.urgent_pains,
-    desired_outcomes: icpResult.desired_outcomes,
-    current_solutions: icpResult.current_solutions,
-    objections: icpResult.common_objections,
-    buying_triggers: icpResult.buying_triggers,
-  });
+    // 2. Insert client
+    const { data: client, error: clientError } = await supabase
+      .from("clients")
+      .insert({
+        name: formData.name,
+        industry: formData.industry,
+        target_roles: formData.target_roles,
+        company_size: formData.company_size,
+        geography: formData.geography,
+        offer_description: formData.offer_description,
+        primary_pain: formData.primary_pain,
+        website_url: formData.website_url || null,
+      })
+      .select()
+      .single();
 
-  if (icpError) throw new Error(icpError.message);
+    if (clientError) return { error: describeDbError(clientError.message) };
 
-  await trackCampaignEvent(client.id, "icp_generated");
+    // 3. Insert ICP profile
+    const { error: icpError } = await supabase.from("icp_profiles").insert({
+      client_id: client.id,
+      icp_summary: icpResult.icp_summary,
+      urgent_pains: icpResult.urgent_pains,
+      desired_outcomes: icpResult.desired_outcomes,
+      current_solutions: icpResult.current_solutions,
+      objections: icpResult.common_objections,
+      buying_triggers: icpResult.buying_triggers,
+    });
+
+    if (icpError) return { error: describeDbError(icpError.message) };
+
+    await trackCampaignEvent(client.id, "icp_generated");
+    clientId = client.id;
+  } catch (error: unknown) {
+    return {
+      error: error instanceof Error ? error.message : "Failed to generate ICP",
+    };
+  }
 
   revalidatePath("/dashboard");
-  redirect(`/dashboard/campaign/${client.id}`);
+  redirect(`/dashboard/campaign/${clientId}`);
+}
+
+function describeDbError(message: string): string {
+  if (/fetch failed|ENOTFOUND|getaddrinfo/i.test(message)) {
+    return "Could not reach the database. Check that the Supabase project is running and NEXT_PUBLIC_SUPABASE_URL is correct.";
+  }
+  if (/row-level security/i.test(message)) {
+    return "The database refused the save. Run supabase/public-access-migration.sql in the Supabase SQL Editor.";
+  }
+  return `Database error: ${message}`;
 }
 
 async function generateICP(

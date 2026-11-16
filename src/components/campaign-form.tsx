@@ -67,20 +67,21 @@ export function CampaignForm() {
 
   async function onSubmit(data: CampaignFormValues) {
     setLoading(true);
+    let message: string;
     try {
-      await createCampaignAndGenerateICP(data);
+      const result = await createCampaignAndGenerateICP(data);
+      message = result.error;
     } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : "Failed to generate ICP";
+      message = error instanceof Error ? error.message : "Failed to generate ICP";
       // Next.js redirect throws a NEXT_REDIRECT error — don't show that as an error
       if (message === "NEXT_REDIRECT") return;
-      toast({
-        title: "Error",
-        description: message,
-        variant: "destructive",
-      });
-      setLoading(false);
     }
+    toast({
+      title: "Error",
+      description: message,
+      variant: "destructive",
+    });
+    setLoading(false);
   }
 
   return (
