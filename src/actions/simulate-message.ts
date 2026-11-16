@@ -26,14 +26,6 @@ export async function simulateMessageConversion(
   messageId: string
 ): Promise<{ simulation: SimulationResult | null; error?: string }> {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { simulation: null, error: "Unauthorized" };
-  }
-
   // Fetch client
   const { data: client, error: clientError } = await supabase
     .from("clients")

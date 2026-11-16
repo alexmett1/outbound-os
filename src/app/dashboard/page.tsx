@@ -9,15 +9,11 @@ import { getUserAnalyticsSummary } from "@/actions/analytics";
 
 export default async function DashboardPage() {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
 
   const [{ data: clients }, summary] = await Promise.all([
     supabase
       .from("clients")
       .select("*, icp_profiles(*)")
-      .eq("user_id", user!.id)
       .order("created_at", { ascending: false }),
     getUserAnalyticsSummary(),
   ]);

@@ -1,31 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
+import { usePathname } from "next/navigation";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-
-interface SidebarProps {
-  userEmail: string;
-}
 
 const navItems = [
   { href: "/dashboard", label: "Campaigns" },
   { href: "/dashboard/new-campaign", label: "New Campaign" },
 ];
 
-export function Sidebar({ userEmail }: SidebarProps) {
+export function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
-  const supabase = createClient();
-
-  async function handleSignOut() {
-    await supabase.auth.signOut();
-    router.push("/login");
-    router.refresh();
-  }
 
   return (
     <aside className="flex h-screen w-64 flex-col border-r border-border bg-card">
@@ -56,22 +42,6 @@ export function Sidebar({ userEmail }: SidebarProps) {
           </Link>
         ))}
       </nav>
-
-      <Separator />
-
-      <div className="p-4">
-        <p className="mb-2 truncate text-xs text-muted-foreground">
-          {userEmail}
-        </p>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full justify-start text-muted-foreground"
-          onClick={handleSignOut}
-        >
-          Sign out
-        </Button>
-      </div>
     </aside>
   );
 }

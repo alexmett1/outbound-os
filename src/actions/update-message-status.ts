@@ -18,14 +18,6 @@ export async function updateMessageStatus(
   fromStatus?: MessageStatus
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { success: false, error: "Unauthorized" };
-  }
-
   // Fetch current message to check existing timestamps
   const { data: current, error: fetchError } = await supabase
     .from("generated_messages")

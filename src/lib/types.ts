@@ -1,6 +1,6 @@
 export interface Client {
   id: string;
-  user_id: string;
+  user_id: string | null;
   name: string;
   industry: string | null;
   target_roles: string | null;

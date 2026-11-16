@@ -9,19 +9,13 @@ import { trackCampaignEvent } from "@/actions/analytics";
 
 export async function createCampaignAndGenerateICP(formData: CampaignFormData) {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // 1. Generate ICP first, so an AI failure doesn't leave a half-created campaign
+  const icpResult = await generateICP(formData);
 
-  if (!user) {
-    throw new Error("Unauthorized");
-  }
-
-  // 1. Insert client
+  // 2. Insert client
   const { data: client, error: clientError } = await supabase
     .from("clients")
     .insert({
-      user_id: user.id,
       name: formData.name,
       industry: formData.industry,
       target_roles: formData.target_roles,
@@ -35,9 +29,6 @@ export async function createCampaignAndGenerateICP(formData: CampaignFormData) {
     .single();
 
   if (clientError) throw new Error(clientError.message);
-
-  // 2. Generate ICP via OpenAI
-  const icpResult = await generateICP(formData);
 
   // 3. Insert ICP profile
   const { error: icpError } = await supabase.from("icp_profiles").insert({

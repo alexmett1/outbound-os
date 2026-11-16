@@ -58,14 +58,6 @@ export async function generateMessagesForClient(
   options: GenerateMessagesOptions
 ): Promise<{ messages: GeneratedMessage[]; error?: string }> {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { messages: [], error: "Unauthorized" };
-  }
-
   // Fetch client
   const { data: client, error: clientError } = await supabase
     .from("clients")

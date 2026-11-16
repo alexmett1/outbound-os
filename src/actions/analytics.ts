@@ -3,6 +3,9 @@
 import { createClient } from "@/lib/supabase/server";
 import type { CampaignAnalytics, DashboardAnalyticsSummary } from "@/lib/types";
 
+// No sign-in: all events belong to the shared workspace.
+const PUBLIC_USER_ID = "public";
+
 export async function trackCampaignEvent(
   clientId: string,
   eventType: string,
@@ -10,15 +13,10 @@ export async function trackCampaignEvent(
 ): Promise<void> {
   try {
     const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) return;
 
     await supabase.from("campaign_events").insert({
       client_id: clientId,
-      user_id: user.id,
+      user_id: PUBLIC_USER_ID,
       event_type: eventType,
       meta: meta ?? null,
     });
@@ -167,18 +165,6 @@ export async function getCampaignAnalytics(
 
 export async function getUserAnalyticsSummary(): Promise<DashboardAnalyticsSummary> {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return {
-      totalViews: 0,
-      totalMessagesGenerated: 0,
-      totalMessagesCopied: 0,
-      topCampaigns: [],
-    };
-  }
 
   const days7 = new Date(
     Date.now() - 7 * 24 * 60 * 60 * 1000
@@ -187,7 +173,6 @@ export async function getUserAnalyticsSummary(): Promise<DashboardAnalyticsSumma
   const { data: events } = await supabase
     .from("campaign_events")
     .select("event_type, client_id")
-    .eq("user_id", user.id)
     .gte("created_at", days7);
 
   const allEvents = events ?? [];

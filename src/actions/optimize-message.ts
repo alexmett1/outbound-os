@@ -29,14 +29,6 @@ export async function optimizeMessageToScore(
   targetScore = 85
 ): Promise<{ optimized: OptimizedMessage | null; error?: string }> {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { optimized: null, error: "Unauthorized" };
-  }
-
   // Fetch client
   const { data: client, error: clientError } = await supabase
     .from("clients")
